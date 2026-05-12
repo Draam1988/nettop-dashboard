@@ -15,3 +15,16 @@ def test_ttl_cleanup_removes_stale_processes():
     ag.apply([Sample("Codex", 100, 1000, 1000)], now=1.0)
     ag.apply([], now=3.5)
     assert ag.rows() == []
+
+
+def test_rates_are_not_zeroed_on_single_missing_tick():
+    ag = Aggregator(ttl_seconds=10)
+    ag.apply([Sample("Codex", 100, 1000, 1000)], now=1.0)
+    ag.apply([Sample("Codex", 100, 2000, 1000)], now=2.0)
+    before = ag.rows()[0]
+    assert before.now_bps > 0
+
+    # Missing one snapshot should not instantly zero out the rate.
+    ag.apply([], now=2.5)
+    after = ag.rows()[0]
+    assert after.now_bps > 0

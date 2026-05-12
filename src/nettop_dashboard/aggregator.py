@@ -41,9 +41,15 @@ class _ProcessState:
 
 
 class Aggregator:
-    def __init__(self, ttl_seconds: float = 10.0, trend_points: int = 60) -> None:
+    def __init__(
+        self,
+        ttl_seconds: float = 10.0,
+        trend_points: int = 60,
+        rate_stale_seconds: float = 2.5,
+    ) -> None:
         self.ttl_seconds = float(ttl_seconds)
         self.trend_points = int(trend_points)
+        self.rate_stale_seconds = float(rate_stale_seconds)
         self._states: dict[tuple[str, int], _ProcessState] = {}
 
     def apply(self, samples: list[Sample], now: float) -> None:
@@ -85,9 +91,11 @@ class Aggregator:
         self._cleanup(now)
         for key, state in self._states.items():
             if key not in seen:
-                state.down_bps = 0.0
-                state.up_bps = 0.0
-                state.trend.append(0.0)
+                silence = now - state.last_seen
+                if silence >= self.rate_stale_seconds:
+                    state.down_bps = 0.0
+                    state.up_bps = 0.0
+                    state.trend.append(0.0)
 
     def reset_session(self) -> None:
         for state in self._states.values():
