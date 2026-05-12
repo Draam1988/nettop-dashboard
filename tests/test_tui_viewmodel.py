@@ -34,7 +34,6 @@ def test_render_screen_tolerates_curses_draw_errors(monkeypatch):
         theme="retro-green",
         language="ru",
         paused=False,
-        sort_by="now",
     )
 
     render_screen(_SmallBrokenWindow(), summary, rows=[], rows_limit=0)

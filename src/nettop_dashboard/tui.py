@@ -8,7 +8,6 @@ from nettop_dashboard.formatting import format_bytes_per_sec, format_bytes_total
 from nettop_dashboard.i18n import t
 
 THEMES = ("retro-green", "amber", "mono")
-SORT_KEYS = ("now", "down", "up", "session_total")
 
 
 @dataclass(slots=True)
@@ -20,7 +19,6 @@ class SummaryView:
     theme: str
     language: str
     paused: bool
-    sort_by: str
 
 
 def build_header_text(total_rx: float, total_tx: float, uptime: float, theme: str, language: str) -> str:
@@ -67,9 +65,9 @@ def build_row_text(index: int, row: ProcessRow) -> str:
     )
 
 
-def build_footer_text(language: str, paused: bool, sort_by: str) -> str:
+def build_footer_text(language: str, paused: bool) -> str:
     pause_mark = f" [{t(language, 'paused')}]" if paused else ""
-    return f"{t(language, 'help')} | sort={sort_by}{pause_mark}"
+    return f"{t(language, 'help')}{pause_mark}"
 
 
 def init_colors(theme: str) -> int:
@@ -115,13 +113,13 @@ def render_screen(stdscr: curses.window, summary: SummaryView, rows: list[Proces
     if height > 1:
         _safe_addnstr(stdscr, 1, 0, build_table_header(summary.language), max_width, color)
 
-    limit = max(0, rows_limit)
+    limit = len(rows) if rows_limit <= 0 else rows_limit
     for idx, row in enumerate(rows[:limit], start=1):
         y = 1 + idx
         if y >= height - 1:
             break
         _safe_addnstr(stdscr, y, 0, build_row_text(idx, row), max_width, color)
 
-    footer = build_footer_text(summary.language, paused=summary.paused, sort_by=summary.sort_by)
+    footer = build_footer_text(summary.language, paused=summary.paused)
     _safe_addnstr(stdscr, height - 1, 0, footer, max_width, color)
     stdscr.refresh()

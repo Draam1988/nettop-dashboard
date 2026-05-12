@@ -12,10 +12,6 @@ def test_theme_switch_and_sort_cycle():
     state.set_theme_from_key("2")
     assert state.theme == "amber"
 
-    before = state.sort_by
-    state.cycle_sort()
-    assert state.sort_by != before
-
 
 def test_pause_and_quit_flags():
     state = AppState(language="ru")

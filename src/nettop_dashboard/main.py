@@ -11,7 +11,7 @@ from nettop_dashboard.aggregator import Aggregator, Sample
 from nettop_dashboard.collector import NettopCollector
 from nettop_dashboard.config import AppConfig
 from nettop_dashboard.parser import parse_nettop_line
-from nettop_dashboard.tui import SORT_KEYS, THEMES, SummaryView, render_screen
+from nettop_dashboard.tui import THEMES, SummaryView, render_screen
 
 DEFAULT_CONFIG_PATH = Path.home() / ".nettop-dashboard" / "config.json"
 
@@ -20,7 +20,6 @@ DEFAULT_CONFIG_PATH = Path.home() / ".nettop-dashboard" / "config.json"
 class AppState:
     language: str
     theme: str = "retro-green"
-    sort_by: str = "now"
     paused: bool = False
     running: bool = True
 
@@ -33,10 +32,6 @@ class AppState:
         if next_theme:
             self.theme = next_theme
 
-    def cycle_sort(self) -> None:
-        index = SORT_KEYS.index(self.sort_by) if self.sort_by in SORT_KEYS else 0
-        self.sort_by = SORT_KEYS[(index + 1) % len(SORT_KEYS)]
-
     def toggle_pause(self) -> None:
         self.paused = not self.paused
 
@@ -47,7 +42,7 @@ class AppState:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Terminal network dashboard for macOS")
     parser.add_argument("--interval", type=float, default=1.0, help="Refresh interval in seconds")
-    parser.add_argument("--rows", type=int, default=20, help="Max displayed process rows")
+    parser.add_argument("--rows", type=int, default=0, help="Max displayed process rows (0 = auto)")
     parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG_PATH, help="Config file path")
     return parser
 
@@ -69,8 +64,6 @@ def _handle_key(key: int, state: AppState, config: AppConfig, config_path: Path,
     elif char.lower() == "l":
         state.toggle_language()
         _persist_ui_preferences(config, state, config_path)
-    elif char.lower() == "s":
-        state.cycle_sort()
     elif char.lower() == "r":
         aggregator.reset_session()
     elif char.lower() == "p":
@@ -122,7 +115,7 @@ def run_dashboard(stdscr: curses.window, config: AppConfig, config_path: Path) -
                 samples = _parse_samples(raw_lines)
                 aggregator.apply(samples, now=loop_now)
 
-            rows = aggregator.rows(sort_by=state.sort_by)
+            rows = aggregator.rows()
             total_rx, total_tx, total = aggregator.totals()
             summary = SummaryView(
                 total_rx=total_rx,
@@ -132,7 +125,6 @@ def run_dashboard(stdscr: curses.window, config: AppConfig, config_path: Path) -
                 theme=state.theme,
                 language=state.language,
                 paused=state.paused,
-                sort_by=state.sort_by,
             )
             render_screen(stdscr, summary, rows, rows_limit=config.rows_limit)
 

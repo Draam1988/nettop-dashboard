@@ -46,10 +46,12 @@ class Aggregator:
         ttl_seconds: float = 10.0,
         trend_points: int = 60,
         rate_stale_seconds: float = 2.5,
+        min_session_bytes: int = 1024,
     ) -> None:
         self.ttl_seconds = float(ttl_seconds)
         self.trend_points = int(trend_points)
         self.rate_stale_seconds = float(rate_stale_seconds)
+        self.min_session_bytes = int(min_session_bytes)
         self._states: dict[tuple[str, int], _ProcessState] = {}
 
     def apply(self, samples: list[Sample], now: float) -> None:
@@ -102,7 +104,7 @@ class Aggregator:
             state.session_rx = 0.0
             state.session_tx = 0.0
 
-    def rows(self, sort_by: str = "now") -> list[ProcessRow]:
+    def rows(self) -> list[ProcessRow]:
         rows = [
             ProcessRow(
                 process=s.process,
@@ -116,16 +118,10 @@ class Aggregator:
                 trend=list(s.trend),
             )
             for s in self._states.values()
+            if (s.session_rx + s.session_tx) >= self.min_session_bytes
         ]
 
-        key_map = {
-            "now": lambda r: r.now_bps,
-            "down": lambda r: r.down_bps,
-            "up": lambda r: r.up_bps,
-            "session_total": lambda r: r.session_total,
-        }
-        key_func = key_map.get(sort_by, key_map["now"])
-        rows.sort(key=key_func, reverse=True)
+        rows.sort(key=lambda r: r.session_total, reverse=True)
         return rows
 
     def totals(self) -> tuple[float, float, float]:
@@ -134,6 +130,11 @@ class Aggregator:
         return rx, tx, rx + tx
 
     def _cleanup(self, now: float) -> None:
-        stale = [key for key, state in self._states.items() if now - state.last_seen > self.ttl_seconds]
+        stale = [
+            key
+            for key, state in self._states.items()
+            if (now - state.last_seen > self.ttl_seconds)
+            and ((state.session_rx + state.session_tx) < self.min_session_bytes)
+        ]
         for key in stale:
             del self._states[key]

@@ -10,7 +10,7 @@ class AppConfig:
     theme: str = "retro-green"
     language: str = "ru"
     refresh_interval: float = 1.0
-    rows_limit: int = 20
+    rows_limit: int = 0
 
     @classmethod
     def load(cls, path: Path) -> "AppConfig":
@@ -26,7 +26,7 @@ class AppConfig:
             theme=str(payload.get("theme", "retro-green")),
             language=str(payload.get("language", "ru")),
             refresh_interval=float(payload.get("refresh_interval", 1.0)),
-            rows_limit=int(payload.get("rows_limit", 20)),
+            rows_limit=int(payload.get("rows_limit", 0)),
         )
 
     def save(self, path: Path) -> None:
