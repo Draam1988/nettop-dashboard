@@ -1,6 +1,40 @@
-from nettop_dashboard.tui import build_header_text
+import curses
+
+from nettop_dashboard.tui import SummaryView, build_header_text, render_screen
+
+
+class _SmallBrokenWindow:
+    def erase(self) -> None:
+        pass
+
+    def getmaxyx(self) -> tuple[int, int]:
+        return (2, 10)
+
+    def addnstr(self, y: int, x: int, text: str, n: int, color: int) -> None:
+        raise curses.error("simulated draw failure")
+
+    def refresh(self) -> None:
+        pass
 
 
 def test_header_contains_language_tag():
     text = build_header_text(total_rx=0, total_tx=0, uptime=5, theme="retro-green", language="ru")
     assert "Язык" in text
+
+
+def test_render_screen_tolerates_curses_draw_errors(monkeypatch):
+    import nettop_dashboard.tui as tui
+
+    monkeypatch.setattr(tui, "init_colors", lambda _theme: 0)
+    summary = SummaryView(
+        total_rx=0,
+        total_tx=0,
+        total=0,
+        uptime=1,
+        theme="retro-green",
+        language="ru",
+        paused=False,
+        sort_by="now",
+    )
+
+    render_screen(_SmallBrokenWindow(), summary, rows=[], rows_limit=0)

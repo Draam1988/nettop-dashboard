@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import curses
 from dataclasses import dataclass
+import locale
 from pathlib import Path
 import time
 
@@ -88,14 +89,9 @@ def _normalize_language(language: str) -> str:
     return "en" if language == "en" else "ru"
 
 
-def _collect_snapshot(lines_iter, sample_count: int = 64) -> list[Sample]:
+def _parse_samples(raw_lines: list[str]) -> list[Sample]:
     samples: list[Sample] = []
-    while len(samples) < sample_count:
-        try:
-            line = next(lines_iter)
-        except StopIteration:
-            break
-
+    for line in raw_lines:
         parsed = parse_nettop_line(line)
         if parsed is None:
             continue
@@ -103,8 +99,11 @@ def _collect_snapshot(lines_iter, sample_count: int = 64) -> list[Sample]:
     return samples
 
 
-def run_dashboard(stdscr: curses.window, config: AppConfig) -> int:
-    curses.curs_set(0)
+def run_dashboard(stdscr: curses.window, config: AppConfig, config_path: Path) -> int:
+    try:
+        curses.curs_set(0)
+    except curses.error:
+        pass
     stdscr.nodelay(True)
 
     state = AppState(
@@ -115,12 +114,11 @@ def run_dashboard(stdscr: curses.window, config: AppConfig) -> int:
     start_ts = time.monotonic()
 
     with NettopCollector(interval=config.refresh_interval) as collector:
-        lines_iter = iter(collector.lines())
-
         while state.running:
             loop_now = time.monotonic()
             if not state.paused:
-                samples = _collect_snapshot(lines_iter)
+                raw_lines = collector.drain(max_items=512)
+                samples = _parse_samples(raw_lines)
                 aggregator.apply(samples, now=loop_now)
 
             rows = aggregator.rows(sort_by=state.sort_by)
@@ -138,7 +136,7 @@ def run_dashboard(stdscr: curses.window, config: AppConfig) -> int:
             render_screen(stdscr, summary, rows, rows_limit=config.rows_limit)
 
             key = stdscr.getch()
-            _handle_key(key, state, config, DEFAULT_CONFIG_PATH, aggregator)
+            _handle_key(key, state, config, config_path, aggregator)
             time.sleep(max(config.refresh_interval, 0.1))
 
     return 0
@@ -155,8 +153,10 @@ def main() -> int:
     config.language = _normalize_language(config.language)
     config.save(args.config)
 
+    locale.setlocale(locale.LC_ALL, "")
+
     def _wrapped(stdscr: curses.window) -> int:
-        return run_dashboard(stdscr, config)
+        return run_dashboard(stdscr, config, args.config)
 
     return curses.wrapper(_wrapped)
 

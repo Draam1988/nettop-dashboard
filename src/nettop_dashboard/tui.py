@@ -86,9 +86,22 @@ def init_colors(theme: str) -> int:
     return curses.color_pair(1)
 
 
+def _safe_addnstr(stdscr: curses.window, y: int, x: int, text: str, width: int, color: int) -> None:
+    try:
+        stdscr.addnstr(y, x, text, max(1, width), color)
+    except curses.error:
+        # Terminal can be too small or resized mid-draw.
+        return
+
+
 def render_screen(stdscr: curses.window, summary: SummaryView, rows: list[ProcessRow], rows_limit: int) -> None:
     stdscr.erase()
     color = init_colors(summary.theme)
+    height, width = stdscr.getmaxyx()
+    if height <= 0 or width <= 0:
+        return
+
+    max_width = max(1, width - 1)
 
     header = build_header_text(
         total_rx=summary.total_rx,
@@ -97,16 +110,18 @@ def render_screen(stdscr: curses.window, summary: SummaryView, rows: list[Proces
         theme=summary.theme,
         language=summary.language,
     )
-    stdscr.addnstr(0, 0, header, max(1, curses.COLS - 1), color)
-    stdscr.addnstr(1, 0, build_table_header(summary.language), max(1, curses.COLS - 1), color)
+    _safe_addnstr(stdscr, 0, 0, header, max_width, color)
+
+    if height > 1:
+        _safe_addnstr(stdscr, 1, 0, build_table_header(summary.language), max_width, color)
 
     limit = max(0, rows_limit)
     for idx, row in enumerate(rows[:limit], start=1):
         y = 1 + idx
-        if y >= curses.LINES - 1:
+        if y >= height - 1:
             break
-        stdscr.addnstr(y, 0, build_row_text(idx, row), max(1, curses.COLS - 1), color)
+        _safe_addnstr(stdscr, y, 0, build_row_text(idx, row), max_width, color)
 
     footer = build_footer_text(summary.language, paused=summary.paused, sort_by=summary.sort_by)
-    stdscr.addnstr(curses.LINES - 1, 0, footer, max(1, curses.COLS - 1), color)
+    _safe_addnstr(stdscr, height - 1, 0, footer, max_width, color)
     stdscr.refresh()
