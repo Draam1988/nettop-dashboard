@@ -19,7 +19,7 @@ class _SmallBrokenWindow:
 
 def test_header_contains_uptime_tag():
     text = build_header_text(total_rx=0, total_tx=0, uptime=5, theme="retro-green", language="ru")
-    assert "Время" in text
+    assert "Сессия" in text
 
 
 def test_table_header_has_cell_separators():
