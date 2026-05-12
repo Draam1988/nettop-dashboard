@@ -12,16 +12,22 @@ source .venv/bin/activate
 pip install pytest
 ```
 
-2. Проверка CLI:
+2. Установи проект в окружение (editable install):
 
 ```bash
-PYTHONPATH=src python -m nettop_dashboard.main --help
+python -m pip install -e .
 ```
 
-3. Запуск дашборда (нужен `sudo` для точных данных):
+3. Проверка CLI:
 
 ```bash
-sudo -E PYTHONPATH=src python -m nettop_dashboard.main
+python -m nettop_dashboard.main --help
+```
+
+4. Запуск дашборда (нужен `sudo` для точных данных):
+
+```bash
+sudo ./.venv/bin/python -m nettop_dashboard.main
 ```
 
 Или через скрипт:

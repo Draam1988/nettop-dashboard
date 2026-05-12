@@ -4,11 +4,21 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
 
-export PYTHONPATH="$ROOT_DIR/src"
+PYTHON_BIN="$ROOT_DIR/.venv/bin/python"
+
+if [[ ! -x "$PYTHON_BIN" ]]; then
+  echo "[error] Virtual env not found at .venv. Create it first: python3 -m venv .venv"
+  exit 1
+fi
+
+# Ensure package is installed into the venv so sudo launch does not depend on PYTHONPATH.
+if ! "$PYTHON_BIN" -c 'import nettop_dashboard' >/dev/null 2>&1; then
+  "$PYTHON_BIN" -m pip install -e "$ROOT_DIR" >/dev/null
+fi
 
 if [[ "${1:-}" == "--help" ]]; then
-  python -m nettop_dashboard.main --help
+  "$PYTHON_BIN" -m nettop_dashboard.main --help
   exit 0
 fi
 
-sudo -E python -m nettop_dashboard.main "$@"
+sudo "$PYTHON_BIN" -m nettop_dashboard.main "$@"
