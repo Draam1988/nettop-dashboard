@@ -90,13 +90,14 @@ def _normalize_language(language: str) -> str:
 
 
 def _parse_samples(raw_lines: list[str]) -> list[Sample]:
-    samples: list[Sample] = []
+    latest_by_process: dict[tuple[str, int], Sample] = {}
     for line in raw_lines:
         parsed = parse_nettop_line(line)
         if parsed is None:
             continue
-        samples.append(Sample(parsed.process, parsed.pid, parsed.rx_bytes, parsed.tx_bytes))
-    return samples
+        key = (parsed.process, parsed.pid)
+        latest_by_process[key] = Sample(parsed.process, parsed.pid, parsed.rx_bytes, parsed.tx_bytes)
+    return list(latest_by_process.values())
 
 
 def run_dashboard(stdscr: curses.window, config: AppConfig, config_path: Path) -> int:
@@ -110,7 +111,7 @@ def run_dashboard(stdscr: curses.window, config: AppConfig, config_path: Path) -
         language=_normalize_language(config.language),
         theme=_normalize_theme(config.theme),
     )
-    aggregator = Aggregator(ttl_seconds=10)
+    aggregator = Aggregator(ttl_seconds=max(60.0, config.refresh_interval * 120.0))
     start_ts = time.monotonic()
 
     with NettopCollector(interval=config.refresh_interval) as collector:

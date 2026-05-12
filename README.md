@@ -36,6 +36,13 @@ sudo ./.venv/bin/python -m nettop_dashboard.main
 ./scripts/run.sh
 ```
 
+По умолчанию `run.sh` пробует подогнать размер окна терминала под дашборд.
+Если это мешает, отключи:
+
+```bash
+NETTOP_DASH_AUTOFIT=0 ./scripts/run.sh
+```
+
 ## Управление в интерфейсе
 
 - `1` / `2` / `3` — смена темы (`retro-green`, `amber`, `mono`)
