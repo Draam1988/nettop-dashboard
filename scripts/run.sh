@@ -35,4 +35,4 @@ if [[ "${1:-}" == "--help" ]]; then
   exit 0
 fi
 
-sudo "$PYTHON_BIN" -m nettop_dashboard.main "$@"
+sudo --preserve-env=LANG,LC_ALL,LC_CTYPE,TERM "$PYTHON_BIN" -m nettop_dashboard.main "$@"
