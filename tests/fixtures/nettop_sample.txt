@@ -1,0 +1,4 @@
+Codex.1234,12.0K,8.0K
+Steam.9000,1.5M,2.0M
+Telegram.777,512B,1.0K
+bad-line-without-commas
