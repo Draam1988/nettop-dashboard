@@ -11,11 +11,12 @@ def build_nettop_command(interval: float = 1.0) -> list[str]:
         "nettop",
         "-P",
         "-L",
-        "1",
+        "0",
+        "-n",
+        "-s",
+        interval_arg,
         "-J",
         "bytes_in,bytes_out",
-        "-d",
-        interval_arg,
     ]
 
 
