@@ -11,16 +11,23 @@ if [[ ! -x "$PYTHON_BIN" ]]; then
   exit 1
 fi
 
+# Ensure package is installed into the venv so sudo launch does not depend on PYTHONPATH.
+if ! "$PYTHON_BIN" -c 'import nettop_dashboard' >/dev/null 2>&1; then
+  "$PYTHON_BIN" -m pip install -e "$ROOT_DIR" >/dev/null
+fi
+
 # Auto-fit terminal window in character cells.
 # Works in macOS Terminal/iTerm that support xterm window ops.
 # Disable with: NETTOP_DASH_AUTOFIT=0 ./scripts/run.sh
 if [[ "${NETTOP_DASH_AUTOFIT:-1}" == "1" ]] && [[ -t 1 ]]; then
-  printf '\033[8;45;150t'
-fi
-
-# Ensure package is installed into the venv so sudo launch does not depend on PYTHONPATH.
-if ! "$PYTHON_BIN" -c 'import nettop_dashboard' >/dev/null 2>&1; then
-  "$PYTHON_BIN" -m pip install -e "$ROOT_DIR" >/dev/null
+  # Default geometry based on actual table width (+ small side margin).
+  AUTOFIT_ROWS="${NETTOP_DASH_ROWS:-45}"
+  AUTOFIT_COLS="$("$PYTHON_BIN" - <<'PY'
+from nettop_dashboard.tui import table_total_width
+print(table_total_width() + 6)
+PY
+)"
+  printf '\033[8;%s;%st' "$AUTOFIT_ROWS" "$AUTOFIT_COLS"
 fi
 
 if [[ "${1:-}" == "--help" ]]; then

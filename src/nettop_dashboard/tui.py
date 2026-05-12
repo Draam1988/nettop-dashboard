@@ -4,7 +4,7 @@ import curses
 from dataclasses import dataclass
 
 from nettop_dashboard.aggregator import ProcessRow
-from nettop_dashboard.formatting import format_bytes_per_sec, format_bytes_total, sparkline
+from nettop_dashboard.formatting import format_bytes_per_sec, format_bytes_total
 from nettop_dashboard.i18n import t
 
 THEMES = ("retro-green", "amber", "mono")
@@ -15,10 +15,9 @@ COLUMN_LAYOUT = (
     ("col_down", 11, ">"),
     ("col_up", 11, ">"),
     ("col_now", 11, ">"),
-    ("col_session_rx", 13, ">"),
-    ("col_session_tx", 13, ">"),
-    ("col_session_total", 13, ">"),
-    ("col_trend", 10, "<"),
+    ("col_session_rx", 14, ">"),
+    ("col_session_tx", 14, ">"),
+    ("col_session_total", 14, ">"),
 )
 
 
@@ -40,9 +39,7 @@ def build_header_text(total_rx: float, total_tx: float, uptime: float, theme: st
         f"{t(language, 'total_rx')}: {format_bytes_total(total_rx)} | "
         f"{t(language, 'total_tx')}: {format_bytes_total(total_tx)} | "
         f"{t(language, 'total')}: {format_bytes_total(total)} | "
-        f"{t(language, 'uptime')}: {int(uptime)}s | "
-        f"{t(language, 'theme')}: {theme} | "
-        f"{t(language, 'language')}: {language.upper()}"
+        f"{t(language, 'uptime')}: {int(uptime)}s"
     )
 
 
@@ -62,13 +59,18 @@ def build_row_text(index: int, row: ProcessRow) -> str:
         format_bytes_total(row.session_rx),
         format_bytes_total(row.session_tx),
         format_bytes_total(row.session_total),
-        sparkline(row.trend, width=10),
     ]
     return _build_table_row(cells)
 
 
 def build_table_border() -> str:
     return "+" + "+".join("-" * width for _key, width, _align in COLUMN_LAYOUT) + "+"
+
+
+def table_total_width() -> int:
+    # Row format: "|" + each-cell + separators + "|" -> sum(widths) + columns + 1
+    column_count = len(COLUMN_LAYOUT)
+    return sum(width for _key, width, _align in COLUMN_LAYOUT) + column_count + 1
 
 
 def build_footer_text(language: str, paused: bool) -> str:
@@ -134,17 +136,18 @@ def render_screen(stdscr: curses.window, summary: SummaryView, rows: list[Proces
     )
     _safe_addnstr(stdscr, 0, 0, header, max_width, color)
 
-    if height > 1:
-        _safe_addnstr(stdscr, 1, 0, build_table_border(), max_width, color)
-    if height > 2:
-        _safe_addnstr(stdscr, 2, 0, build_table_header(summary.language), max_width, color)
-    if height > 3:
-        _safe_addnstr(stdscr, 3, 0, build_table_border(), max_width, color)
+    table_top = 3
+    if height > table_top:
+        _safe_addnstr(stdscr, table_top, 0, build_table_border(), max_width, color)
+    if height > table_top + 1:
+        _safe_addnstr(stdscr, table_top + 1, 0, build_table_header(summary.language), max_width, color)
+    if height > table_top + 2:
+        _safe_addnstr(stdscr, table_top + 2, 0, build_table_border(), max_width, color)
 
     limit = len(rows) if rows_limit <= 0 else rows_limit
-    last_row_y = 3
+    last_row_y = table_top + 2
     for idx, row in enumerate(rows[:limit], start=1):
-        y = 3 + idx
+        y = table_top + 2 + idx
         if y >= height - 1:
             break
         _safe_addnstr(stdscr, y, 0, build_row_text(idx, row), max_width, color)
