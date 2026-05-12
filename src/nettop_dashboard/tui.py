@@ -8,6 +8,18 @@ from nettop_dashboard.formatting import format_bytes_per_sec, format_bytes_total
 from nettop_dashboard.i18n import t
 
 THEMES = ("retro-green", "amber", "mono")
+COLUMN_LAYOUT = (
+    ("col_idx", 3, ">"),
+    ("col_process", 18, "<"),
+    ("col_pid", 7, ">"),
+    ("col_down", 11, ">"),
+    ("col_up", 11, ">"),
+    ("col_now", 11, ">"),
+    ("col_session_rx", 13, ">"),
+    ("col_session_tx", 13, ">"),
+    ("col_session_total", 13, ">"),
+    ("col_trend", 10, "<"),
+)
 
 
 @dataclass(slots=True)
@@ -35,34 +47,28 @@ def build_header_text(total_rx: float, total_tx: float, uptime: float, theme: st
 
 
 def build_table_header(language: str) -> str:
-    labels = [
-        t(language, "col_idx"),
-        t(language, "col_process"),
-        t(language, "col_pid"),
-        t(language, "col_down"),
-        t(language, "col_up"),
-        t(language, "col_now"),
-        t(language, "col_session_rx"),
-        t(language, "col_session_tx"),
-        t(language, "col_session_total"),
-        t(language, "col_trend"),
-    ]
-    return f"{labels[0]:>2} {labels[1]:<16} {labels[2]:>6} {labels[3]:>10} {labels[4]:>10} {labels[5]:>10} {labels[6]:>11} {labels[7]:>11} {labels[8]:>13} {labels[9]}"
+    cells = [t(language, key) for key, _width, _align in COLUMN_LAYOUT]
+    return _build_table_row(cells, align_override="^")
 
 
 def build_row_text(index: int, row: ProcessRow) -> str:
-    return (
-        f"{index:>2} "
-        f"{row.process[:16]:<16} "
-        f"{row.pid:>6} "
-        f"{format_bytes_per_sec(row.down_bps):>10} "
-        f"{format_bytes_per_sec(row.up_bps):>10} "
-        f"{format_bytes_per_sec(row.now_bps):>10} "
-        f"{format_bytes_total(row.session_rx):>11} "
-        f"{format_bytes_total(row.session_tx):>11} "
-        f"{format_bytes_total(row.session_total):>13} "
-        f"{sparkline(row.trend, width=10)}"
-    )
+    cells = [
+        str(index),
+        row.process,
+        str(row.pid),
+        format_bytes_per_sec(row.down_bps),
+        format_bytes_per_sec(row.up_bps),
+        format_bytes_per_sec(row.now_bps),
+        format_bytes_total(row.session_rx),
+        format_bytes_total(row.session_tx),
+        format_bytes_total(row.session_total),
+        sparkline(row.trend, width=10),
+    ]
+    return _build_table_row(cells)
+
+
+def build_table_border() -> str:
+    return "+" + "+".join("-" * width for _key, width, _align in COLUMN_LAYOUT) + "+"
 
 
 def build_footer_text(language: str, paused: bool) -> str:
@@ -92,6 +98,24 @@ def _safe_addnstr(stdscr: curses.window, y: int, x: int, text: str, width: int, 
         return
 
 
+def _fit_cell(text: str, width: int, align: str) -> str:
+    raw = text if len(text) <= width else (text[: width - 1] + "…") if width > 1 else text[:1]
+    if align == ">":
+        return f"{raw:>{width}}"
+    if align == "^":
+        return f"{raw:^{width}}"
+    return f"{raw:<{width}}"
+
+
+def _build_table_row(cells: list[str], align_override: str | None = None) -> str:
+    rendered: list[str] = []
+    for idx, (_key, width, align) in enumerate(COLUMN_LAYOUT):
+        cell = cells[idx] if idx < len(cells) else ""
+        use_align = align_override if align_override is not None else align
+        rendered.append(_fit_cell(cell, width, use_align))
+    return "|" + "|".join(rendered) + "|"
+
+
 def render_screen(stdscr: curses.window, summary: SummaryView, rows: list[ProcessRow], rows_limit: int) -> None:
     stdscr.erase()
     color = init_colors(summary.theme)
@@ -111,14 +135,24 @@ def render_screen(stdscr: curses.window, summary: SummaryView, rows: list[Proces
     _safe_addnstr(stdscr, 0, 0, header, max_width, color)
 
     if height > 1:
-        _safe_addnstr(stdscr, 1, 0, build_table_header(summary.language), max_width, color)
+        _safe_addnstr(stdscr, 1, 0, build_table_border(), max_width, color)
+    if height > 2:
+        _safe_addnstr(stdscr, 2, 0, build_table_header(summary.language), max_width, color)
+    if height > 3:
+        _safe_addnstr(stdscr, 3, 0, build_table_border(), max_width, color)
 
     limit = len(rows) if rows_limit <= 0 else rows_limit
+    last_row_y = 3
     for idx, row in enumerate(rows[:limit], start=1):
-        y = 1 + idx
+        y = 3 + idx
         if y >= height - 1:
             break
         _safe_addnstr(stdscr, y, 0, build_row_text(idx, row), max_width, color)
+        last_row_y = y
+
+    border_y = last_row_y + 1
+    if border_y < height - 1:
+        _safe_addnstr(stdscr, border_y, 0, build_table_border(), max_width, color)
 
     footer = build_footer_text(summary.language, paused=summary.paused)
     _safe_addnstr(stdscr, height - 1, 0, footer, max_width, color)

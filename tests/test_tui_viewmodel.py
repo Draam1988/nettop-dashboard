@@ -1,6 +1,6 @@
 import curses
 
-from nettop_dashboard.tui import SummaryView, build_header_text, render_screen
+from nettop_dashboard.tui import SummaryView, build_header_text, build_table_header, render_screen
 
 
 class _SmallBrokenWindow:
@@ -20,6 +20,11 @@ class _SmallBrokenWindow:
 def test_header_contains_language_tag():
     text = build_header_text(total_rx=0, total_tx=0, uptime=5, theme="retro-green", language="ru")
     assert "Язык" in text
+
+
+def test_table_header_has_cell_separators():
+    text = build_table_header("ru")
+    assert "|" in text
 
 
 def test_render_screen_tolerates_curses_draw_errors(monkeypatch):
