@@ -1,117 +1,67 @@
 from __future__ import annotations
 
 import curses
-from dataclasses import dataclass
+from collections.abc import Callable
+from dataclasses import dataclass, field
 
 from nettop_dashboard.aggregator import ProcessRow
 from nettop_dashboard.formatting import format_bytes_per_sec, format_bytes_total
 from nettop_dashboard.i18n import t
+from nettop_dashboard.vpn_monitor import VpnMonitor, VpnState
 
 THEMES = ("retro-green", "amber", "mono")
-COLUMN_LAYOUT = (
-    ("col_idx", 3, ">"),
-    ("col_process", 18, "<"),
-    ("col_pid", 7, ">"),
-    ("col_down", 11, ">"),
-    ("col_up", 11, ">"),
-    ("col_now", 11, ">"),
-    ("col_session_rx", 14, ">"),
-    ("col_session_tx", 14, ">"),
-    ("col_session_total", 14, ">"),
+
+# (key, min_width, align, priority)
+# priority 1=always, 2=terminal>=120cols, 3=terminal>=160cols
+_ALL_COLUMNS = (
+    ("col_idx",       3,  ">", 1),
+    ("col_process",  18,  "<", 1),
+    ("col_dns",      24,  "<", 3),
+    ("col_pid",       7,  ">", 2),
+    ("col_incoming", 22,  ">", 1),
+    ("col_outgoing", 22,  ">", 1),
+    ("col_total",    11,  ">", 1),
 )
+
+
+def get_active_columns(terminal_width: int) -> tuple:
+    if terminal_width >= 160:
+        max_priority = 3
+    elif terminal_width >= 120:
+        max_priority = 2
+    else:
+        max_priority = 1
+    return tuple(col for col in _ALL_COLUMNS if col[3] <= max_priority)
+
+
+def table_total_width(terminal_width: int = 200) -> int:
+    cols = get_active_columns(terminal_width)
+    column_count = len(cols)
+    return sum(col[1] for col in cols) + column_count + 1
 
 
 @dataclass(slots=True)
 class SummaryView:
     total_rx: float
     total_tx: float
-    total: float
-    proc_sum_total: float
-    vpn_tunnel_total: float
+    active_count: int
     uptime: float
     theme: str
     language: str
     paused: bool
+    vpn: VpnMonitor
+    now: float
+    show_system_procs: bool
+    status_message: str = ""
+    status_until: float = 0.0
 
 
-def build_header_text(
-    total_rx: float,
-    total_tx: float,
-    uptime: float,
-    theme: str,
-    language: str,
-    proc_sum_total: float | None = None,
-    vpn_tunnel_total: float | None = None,
-) -> str:
-    total = total_rx + total_tx
-    proc_sum = total if proc_sum_total is None else proc_sum_total
-    vpn_sum = 0.0 if vpn_tunnel_total is None else vpn_tunnel_total
-    return (
-        f"{t(language, 'title')} | "
-        f"{t(language, 'total_rx')}: {format_bytes_total(total_rx)} | "
-        f"{t(language, 'total_tx')}: {format_bytes_total(total_tx)} | "
-        f"{t(language, 'total')}: {format_bytes_total(total)} | "
-        f"{t(language, 'proc_sum')}: {format_bytes_total(proc_sum)} | "
-        f"{t(language, 'vpn_tunnel')}: {format_bytes_total(vpn_sum)} | "
-        f"{t(language, 'uptime')}: {int(uptime)}s"
-    )
+def _format_incoming_cell(session_rx: float, down_bps: float) -> str:
+    return f"{format_bytes_total(session_rx)}  {format_bytes_per_sec(down_bps)}"
 
 
-def build_table_header(language: str) -> str:
-    cells = [t(language, key) for key, _width, _align in COLUMN_LAYOUT]
-    return _build_table_row(cells, align_override="^")
-
-
-def build_row_text(index: int, row: ProcessRow) -> str:
-    cells = [
-        str(index),
-        row.process,
-        str(row.pid),
-        format_bytes_per_sec(row.down_bps),
-        format_bytes_per_sec(row.up_bps),
-        format_bytes_per_sec(row.now_bps),
-        format_bytes_total(row.session_rx),
-        format_bytes_total(row.session_tx),
-        format_bytes_total(row.session_total),
-    ]
-    return _build_table_row(cells)
-
-
-def build_table_border() -> str:
-    return "+" + "+".join("-" * width for _key, width, _align in COLUMN_LAYOUT) + "+"
-
-
-def table_total_width() -> int:
-    # Row format: "|" + each-cell + separators + "|" -> sum(widths) + columns + 1
-    column_count = len(COLUMN_LAYOUT)
-    return sum(width for _key, width, _align in COLUMN_LAYOUT) + column_count + 1
-
-
-def build_footer_text(language: str, paused: bool) -> str:
-    pause_mark = f" [{t(language, 'paused')}]" if paused else ""
-    return f"{t(language, 'help')}{pause_mark}"
-
-
-def init_colors(theme: str) -> int:
-    if not curses.has_colors():
-        return 0
-
-    curses.start_color()
-    if theme == "retro-green":
-        curses.init_pair(1, curses.COLOR_GREEN, curses.COLOR_BLACK)
-    elif theme == "amber":
-        curses.init_pair(1, curses.COLOR_YELLOW, curses.COLOR_BLACK)
-    else:
-        curses.init_pair(1, curses.COLOR_WHITE, curses.COLOR_BLACK)
-    return curses.color_pair(1)
-
-
-def _safe_addnstr(stdscr: curses.window, y: int, x: int, text: str, width: int, color: int) -> None:
-    try:
-        stdscr.addnstr(y, x, text, max(1, width), color)
-    except curses.error:
-        # Terminal can be too small or resized mid-draw.
-        return
+def _format_outgoing_cell(session_tx: float, up_bps: float) -> str:
+    return f"{format_bytes_total(session_tx)}  {format_bytes_per_sec(up_bps)}"
 
 
 def _fit_cell(text: str, width: int, align: str) -> str:
@@ -123,56 +73,205 @@ def _fit_cell(text: str, width: int, align: str) -> str:
     return f"{raw:<{width}}"
 
 
-def _build_table_row(cells: list[str], align_override: str | None = None) -> str:
+def _build_table_row_from_cols(cells: list[str], cols: tuple, align_override: str | None = None) -> str:
     rendered: list[str] = []
-    for idx, (_key, width, align) in enumerate(COLUMN_LAYOUT):
+    for idx, (key, width, align, priority) in enumerate(cols):
         cell = cells[idx] if idx < len(cells) else ""
         use_align = align_override if align_override is not None else align
         rendered.append(_fit_cell(cell, width, use_align))
     return "|" + "|".join(rendered) + "|"
 
 
-def render_screen(stdscr: curses.window, summary: SummaryView, rows: list[ProcessRow], rows_limit: int) -> None:
+def build_row_text(index: int, row: ProcessRow, dns: str = "…", terminal_width: int = 200) -> str:
+    cols = get_active_columns(terminal_width)
+    cells: list[str] = []
+    for key, width, align, priority in cols:
+        if key == "col_idx":
+            cells.append(str(index))
+        elif key == "col_process":
+            cells.append(row.process)
+        elif key == "col_dns":
+            cells.append(dns)
+        elif key == "col_pid":
+            cells.append(str(row.pid))
+        elif key == "col_incoming":
+            cells.append(_format_incoming_cell(row.session_rx, row.down_bps))
+        elif key == "col_outgoing":
+            cells.append(_format_outgoing_cell(row.session_tx, row.up_bps))
+        elif key == "col_total":
+            cells.append(format_bytes_total(row.session_total))
+        else:
+            cells.append("")
+    return _build_table_row_from_cols(cells, cols)
+
+
+def build_table_header(language: str, terminal_width: int = 200) -> str:
+    cols = get_active_columns(terminal_width)
+    cells = [t(language, key) for key, width, align, priority in cols]
+    return _build_table_row_from_cols(cells, cols, align_override="^")
+
+
+def build_table_border(terminal_width: int = 200) -> str:
+    cols = get_active_columns(terminal_width)
+    return "+" + "+".join("-" * width for key, width, align, priority in cols) + "+"
+
+
+def build_header_line1(summary: SummaryView) -> str:
+    lang = summary.language
+    title = t(lang, "title")
+    rx_label = t(lang, "total_rx")
+    tx_label = t(lang, "total_tx")
+    return (
+        f"{title}  |  {rx_label}: {format_bytes_total(summary.total_rx)}"
+        f"  |  {tx_label}: {format_bytes_total(summary.total_tx)}"
+    )
+
+
+def build_header_line2(summary: SummaryView) -> str:
+    lang = summary.language
+    active_label = t(lang, "active_procs")
+    uptime_label = t(lang, "uptime")
+    sys_label = t(lang, "sys_hidden") if not summary.show_system_procs else t(lang, "sys_shown")
+    return (
+        f"{active_label}: {summary.active_count}"
+        f"  |  {uptime_label}: {int(summary.uptime)}s"
+        f"  |  {sys_label}"
+    )
+
+
+def build_header_line3(summary: SummaryView) -> str:
+    lang = summary.language
+    vpn = summary.vpn
+    now = summary.now
+    state = vpn.state
+
+    if state == VpnState.ABSENT:
+        return t(lang, "vpn_absent")
+
+    if state == VpnState.DETECTED:
+        # Blink: show text on even ticks, empty on odd
+        if int(now * 2) % 2 == 0:
+            return t(lang, "vpn_detected")
+        return ""
+
+    if state == VpnState.ACTIVE:
+        coverage_pct = vpn.coverage * 100.0
+        leak_str = format_bytes_total(vpn.leak_bytes)
+        session_uptime = vpn.session_uptime(now)
+        vpn_label = t(lang, "vpn_active")
+        coverage_label = t(lang, "vpn_coverage")
+        leak_label = t(lang, "vpn_leak")
+        session_label = t(lang, "vpn_session")
+        return (
+            f"{vpn_label} ●  |  {coverage_label}: {coverage_pct:.1f}%"
+            f"  |  {leak_label}: {leak_str}"
+            f"  |  {session_label}: {int(session_uptime)}s"
+        )
+
+    if state == VpnState.DISCONNECTED:
+        if int(now * 2) % 2 == 0:
+            return t(lang, "vpn_disconnected")
+        return ""
+
+    return ""
+
+
+def build_footer_text(summary: SummaryView) -> str:
+    lang = summary.language
+    help_str = t(lang, "help")
+    pause_mark = f" [{t(lang, 'paused')}]" if summary.paused else ""
+    status_part = ""
+    if summary.now < summary.status_until and summary.status_message:
+        status_part = f"  >>  {summary.status_message}"
+    return f"{help_str}{pause_mark}{status_part}"
+
+
+def _is_alert(row: ProcessRow, alert_speed_mbps: float, alert_session_mb: float) -> bool:
+    speed_threshold = alert_speed_mbps * 1024 * 1024
+    session_threshold = alert_session_mb * 1024 * 1024
+    return row.now_bps >= speed_threshold or row.session_total >= session_threshold
+
+
+def init_colors(theme: str) -> tuple[int, int]:
+    if not curses.has_colors():
+        return 0, 0
+
+    curses.start_color()
+    if theme == "retro-green":
+        fg = curses.COLOR_GREEN
+    elif theme == "amber":
+        fg = curses.COLOR_YELLOW
+    else:
+        fg = curses.COLOR_WHITE
+
+    curses.init_pair(1, fg, curses.COLOR_BLACK)
+    curses.init_pair(2, curses.COLOR_BLACK, fg)
+    return curses.color_pair(1), curses.color_pair(2)
+
+
+def _safe_addnstr(stdscr: curses.window, y: int, x: int, text: str, width: int, color: int) -> None:
+    try:
+        stdscr.addnstr(y, x, text, max(1, width), color)
+    except curses.error:
+        # Terminal can be too small or resized mid-draw.
+        return
+
+
+def render_screen(
+    stdscr: curses.window,
+    summary: SummaryView,
+    rows: list[ProcessRow],
+    rows_limit: int,
+    dns_fn: Callable[[int], str],
+    alert_speed_mbps: float = 1.0,
+    alert_session_mb: float = 100.0,
+) -> None:
     stdscr.erase()
-    color = init_colors(summary.theme)
+    normal_color, alert_color = init_colors(summary.theme)
     height, width = stdscr.getmaxyx()
     if height <= 0 or width <= 0:
         return
 
     max_width = max(1, width - 1)
 
-    header = build_header_text(
-        total_rx=summary.total_rx,
-        total_tx=summary.total_tx,
-        uptime=summary.uptime,
-        theme=summary.theme,
-        language=summary.language,
-        proc_sum_total=summary.proc_sum_total,
-        vpn_tunnel_total=summary.vpn_tunnel_total,
-    )
-    _safe_addnstr(stdscr, 0, 0, header, max_width, color)
+    # Row 0: header line 1
+    _safe_addnstr(stdscr, 0, 0, build_header_line1(summary), max_width, normal_color)
+    # Row 1: header line 2
+    if height > 1:
+        _safe_addnstr(stdscr, 1, 0, build_header_line2(summary), max_width, normal_color)
+    # Row 2: header line 3 (VPN)
+    if height > 2:
+        _safe_addnstr(stdscr, 2, 0, build_header_line3(summary), max_width, normal_color)
+    # Row 3: blank (skip)
+    # Row 4: table border
+    if height > 4:
+        _safe_addnstr(stdscr, 4, 0, build_table_border(width), max_width, normal_color)
+    # Row 5: table header
+    if height > 5:
+        _safe_addnstr(stdscr, 5, 0, build_table_header(summary.language, width), max_width, normal_color)
+    # Row 6: table border
+    if height > 6:
+        _safe_addnstr(stdscr, 6, 0, build_table_border(width), max_width, normal_color)
 
-    table_top = 3
-    if height > table_top:
-        _safe_addnstr(stdscr, table_top, 0, build_table_border(), max_width, color)
-    if height > table_top + 1:
-        _safe_addnstr(stdscr, table_top + 1, 0, build_table_header(summary.language), max_width, color)
-    if height > table_top + 2:
-        _safe_addnstr(stdscr, table_top + 2, 0, build_table_border(), max_width, color)
-
+    # Rows 7+: data rows
     limit = len(rows) if rows_limit <= 0 else rows_limit
-    last_row_y = table_top + 2
+    last_row_y = 6
     for idx, row in enumerate(rows[:limit], start=1):
-        y = table_top + 2 + idx
+        y = 6 + idx
         if y >= height - 1:
             break
-        _safe_addnstr(stdscr, y, 0, build_row_text(idx, row), max_width, color)
+        dns = dns_fn(row.pid)
+        row_text = build_row_text(idx, row, dns=dns, terminal_width=width)
+        row_color = alert_color if _is_alert(row, alert_speed_mbps, alert_session_mb) else normal_color
+        _safe_addnstr(stdscr, y, 0, row_text, max_width, row_color)
         last_row_y = y
 
+    # Closing border after last row
     border_y = last_row_y + 1
     if border_y < height - 1:
-        _safe_addnstr(stdscr, border_y, 0, build_table_border(), max_width, color)
+        _safe_addnstr(stdscr, border_y, 0, build_table_border(width), max_width, normal_color)
 
-    footer = build_footer_text(summary.language, paused=summary.paused)
-    _safe_addnstr(stdscr, height - 1, 0, footer, max_width, color)
+    # Last row (height-1): footer
+    footer = build_footer_text(summary)
+    _safe_addnstr(stdscr, height - 1, 0, footer, max_width, normal_color)
     stdscr.refresh()
