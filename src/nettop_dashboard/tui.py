@@ -25,9 +25,9 @@ _ALL_COLUMNS = (
 
 
 def get_active_columns(terminal_width: int) -> tuple:
-    if terminal_width >= 160:
+    if terminal_width >= 115:
         max_priority = 3
-    elif terminal_width >= 120:
+    elif terminal_width >= 90:
         max_priority = 2
     else:
         max_priority = 1

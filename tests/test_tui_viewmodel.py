@@ -83,7 +83,8 @@ def test_get_active_columns_narrow():
 
 
 def test_get_active_columns_medium():
-    cols = get_active_columns(130)
+    # width=100: >=90 so PID shows, <115 so DNS hidden
+    cols = get_active_columns(100)
     keys = [c[0] for c in cols]
     assert "col_pid" in keys
     assert "col_dns" not in keys

@@ -132,10 +132,10 @@ def _parse_samples(raw_lines: list[str]) -> list[Sample]:
 
 def _export_report(rows: list, dns_fn, now: float) -> Path:
     from nettop_dashboard.formatting import format_bytes_total
-    ts = time.strftime("%Y%m%d-%H%M%S", time.localtime(now))
+    ts = time.strftime("%Y%m%d-%H%M%S")
     path = Path.home() / "Desktop" / f"nettop-report-{ts}.txt"
     lines = [
-        f"Nettop Dashboard Report — {time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(now))}",
+        f"Nettop Dashboard Report — {time.strftime('%Y-%m-%d %H:%M:%S')}",
         "",
         f"{'#':<4} {'Process':<20} {'DNS':<30} {'PID':<8} {'RX':>12} {'TX':>12} {'Total':>12}",
         "-" * 100,

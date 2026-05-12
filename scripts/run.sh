@@ -11,10 +11,8 @@ if [[ ! -x "$PYTHON_BIN" ]]; then
   exit 1
 fi
 
-# Ensure package is installed into the venv so sudo launch does not depend on PYTHONPATH.
-if ! "$PYTHON_BIN" -c 'import nettop_dashboard' >/dev/null 2>&1; then
-  "$PYTHON_BIN" -m pip install -e "$ROOT_DIR" >/dev/null
-fi
+# Ensure latest editable install is registered (fast no-op if already up to date).
+"$PYTHON_BIN" -m pip install -e "$ROOT_DIR" -q
 
 # Auto-fit terminal window in character cells.
 # Works in macOS Terminal/iTerm that support xterm window ops.
