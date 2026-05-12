@@ -35,6 +35,8 @@ def test_render_screen_tolerates_curses_draw_errors(monkeypatch):
         total_rx=0,
         total_tx=0,
         total=0,
+        proc_sum_total=0,
+        vpn_tunnel_total=0,
         uptime=1,
         theme="retro-green",
         language="ru",

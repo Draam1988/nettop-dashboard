@@ -26,19 +26,33 @@ class SummaryView:
     total_rx: float
     total_tx: float
     total: float
+    proc_sum_total: float
+    vpn_tunnel_total: float
     uptime: float
     theme: str
     language: str
     paused: bool
 
 
-def build_header_text(total_rx: float, total_tx: float, uptime: float, theme: str, language: str) -> str:
+def build_header_text(
+    total_rx: float,
+    total_tx: float,
+    uptime: float,
+    theme: str,
+    language: str,
+    proc_sum_total: float | None = None,
+    vpn_tunnel_total: float | None = None,
+) -> str:
     total = total_rx + total_tx
+    proc_sum = total if proc_sum_total is None else proc_sum_total
+    vpn_sum = 0.0 if vpn_tunnel_total is None else vpn_tunnel_total
     return (
         f"{t(language, 'title')} | "
         f"{t(language, 'total_rx')}: {format_bytes_total(total_rx)} | "
         f"{t(language, 'total_tx')}: {format_bytes_total(total_tx)} | "
         f"{t(language, 'total')}: {format_bytes_total(total)} | "
+        f"{t(language, 'proc_sum')}: {format_bytes_total(proc_sum)} | "
+        f"{t(language, 'vpn_tunnel')}: {format_bytes_total(vpn_sum)} | "
         f"{t(language, 'uptime')}: {int(uptime)}s"
     )
 
@@ -133,6 +147,8 @@ def render_screen(stdscr: curses.window, summary: SummaryView, rows: list[Proces
         uptime=summary.uptime,
         theme=summary.theme,
         language=summary.language,
+        proc_sum_total=summary.proc_sum_total,
+        vpn_tunnel_total=summary.vpn_tunnel_total,
     )
     _safe_addnstr(stdscr, 0, 0, header, max_width, color)
 

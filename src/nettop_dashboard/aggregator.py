@@ -53,6 +53,17 @@ class Aggregator:
         self.rate_stale_seconds = float(rate_stale_seconds)
         self.min_session_bytes = int(min_session_bytes)
         self._states: dict[tuple[str, int], _ProcessState] = {}
+        self._tunnel_tokens = (
+            "tunnel",
+            "tun",
+            "vpn",
+            "wireguard",
+            "outline",
+            "amnezia",
+            "openvpn",
+            "tailscale",
+            "warp",
+        )
 
     def apply(self, samples: list[Sample], now: float) -> None:
         seen: set[tuple[str, int]] = set()
@@ -127,6 +138,16 @@ class Aggregator:
     def totals(self) -> tuple[float, float, float]:
         rx = sum(s.session_rx for s in self._states.values())
         tx = sum(s.session_tx for s in self._states.values())
+        return rx, tx, rx + tx
+
+    def tunnel_totals(self) -> tuple[float, float, float]:
+        rx = 0.0
+        tx = 0.0
+        for state in self._states.values():
+            name = state.process.lower()
+            if any(token in name for token in self._tunnel_tokens):
+                rx += state.session_rx
+                tx += state.session_tx
         return rx, tx, rx + tx
 
     def _cleanup(self, now: float) -> None:

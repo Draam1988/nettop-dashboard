@@ -117,10 +117,13 @@ def run_dashboard(stdscr: curses.window, config: AppConfig, config_path: Path) -
 
             rows = aggregator.rows()
             total_rx, total_tx, total = aggregator.totals()
+            _vpn_rx, _vpn_tx, vpn_total = aggregator.tunnel_totals()
             summary = SummaryView(
                 total_rx=total_rx,
                 total_tx=total_tx,
                 total=total,
+                proc_sum_total=total,
+                vpn_tunnel_total=vpn_total,
                 uptime=time.monotonic() - start_ts,
                 theme=state.theme,
                 language=state.language,
