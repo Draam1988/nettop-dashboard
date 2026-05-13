@@ -211,7 +211,11 @@ def init_colors(theme: str) -> tuple[int, int]:
 
 def _safe_addnstr(stdscr: curses.window, y: int, x: int, text: str, width: int, color: int) -> None:
     try:
-        stdscr.addnstr(y, x, text, max(1, width), color)
+        # Use addstr with manual Python-char truncation instead of addnstr(n),
+        # because curses counts n in UTF-8 bytes — Cyrillic chars (2 bytes each)
+        # cause premature clipping when the byte limit is hit mid-string.
+        safe = text[: max(0, width)]
+        stdscr.addstr(y, x, safe, color)
     except curses.error:
         # Terminal can be too small or resized mid-draw.
         return
