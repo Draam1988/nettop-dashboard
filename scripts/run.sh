@@ -22,11 +22,11 @@ if [[ "${NETTOP_DASH_AUTOFIT:-1}" == "1" ]] && [[ -t 1 ]]; then
   AUTOFIT_ROWS="${NETTOP_DASH_ROWS:-45}"
   AUTOFIT_COLS="$("$PYTHON_BIN" - <<'PY'
 from nettop_dashboard.tui import table_total_width
-print(table_total_width() + 6)
+print(table_total_width() + 16)
 PY
 )"
   printf '\033[8;%s;%st' "$AUTOFIT_ROWS" "$AUTOFIT_COLS"
-  sleep 0.15  # give terminal time to physically resize before curses reads PTY size
+  sleep 0.3  # give terminal time to physically resize before curses reads PTY size
 fi
 
 if [[ "${1:-}" == "--help" ]]; then

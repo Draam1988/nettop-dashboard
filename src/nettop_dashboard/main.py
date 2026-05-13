@@ -230,6 +230,9 @@ def run_dashboard(stdscr: curses.window, config: AppConfig, config_path: Path) -
                 )
 
                 key = stdscr.getch()
+                if key == curses.KEY_RESIZE:
+                    curses.resizeterm(*stdscr.getmaxyx())
+                    stdscr.clear()
                 _handle_key(key, state, config, config_path, aggregator, now=loop_now)
                 time.sleep(max(config.refresh_interval, 0.1))
     finally:
