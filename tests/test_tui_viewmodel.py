@@ -38,7 +38,7 @@ class _SmallBrokenWindow:
     def getmaxyx(self) -> tuple[int, int]:
         return (2, 10)
 
-    def addnstr(self, y: int, x: int, text: str, n: int, color: int) -> None:
+    def addstr(self, y: int, x: int, text: str, color: int) -> None:
         raise curses.error("simulated draw failure")
 
     def refresh(self) -> None:
