@@ -54,21 +54,3 @@ def test_above_1kb_process_stays_in_list_after_silence():
     assert rows[0].session_total >= 1024
 
 
-def test_tunnel_totals_detects_tunnel_like_processes():
-    ag = Aggregator(ttl_seconds=10)
-    ag.apply(
-        [
-            Sample("Tunnel", 100, 1000, 1000),
-            Sample("Telegram", 101, 1000, 1000),
-        ],
-        now=1.0,
-    )
-    ag.apply(
-        [
-            Sample("Tunnel", 100, 6000, 4000),  # +8000 bytes total
-            Sample("Telegram", 101, 3000, 2000),  # +3000 bytes total
-        ],
-        now=2.0,
-    )
-    _rx, _tx, total = ag.tunnel_totals()
-    assert total == 8000

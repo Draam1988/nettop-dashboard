@@ -106,7 +106,6 @@ def test_build_row_combines_session_and_speed():
         session_rx=1024 * 1024,
         session_tx=512 * 1024,
         session_total=1536 * 1024,
-        trend=[],
     )
     text = build_row_text(1, row, dns="example.com", terminal_width=200)
     assert "App" in text
@@ -125,7 +124,6 @@ def test_is_alert_speed():
         session_rx=0,
         session_tx=0,
         session_total=0,
-        trend=[],
     )
     assert _is_alert(row, alert_speed_mbps=1.0, alert_session_mb=100.0)
 
@@ -140,7 +138,6 @@ def test_is_alert_session():
         session_rx=0,
         session_tx=0,
         session_total=200 * 1024 * 1024,
-        trend=[],
     )
     assert _is_alert(row, alert_speed_mbps=1.0, alert_session_mb=100.0)
 
@@ -155,6 +152,5 @@ def test_is_not_alert():
         session_rx=0,
         session_tx=0,
         session_total=1024,
-        trend=[],
     )
     assert not _is_alert(row, alert_speed_mbps=1.0, alert_session_mb=100.0)

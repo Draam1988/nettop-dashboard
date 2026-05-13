@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import argparse
 import curses
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 import locale
 from pathlib import Path
 import time
