@@ -20,7 +20,7 @@ _ALL_COLUMNS = (
     ("col_pid",       7,  ">", 2),
     ("col_incoming", 22,  ">", 1),
     ("col_outgoing", 22,  ">", 1),
-    ("col_total",    11,  ">", 1),
+    ("col_total",     9,  ">", 1),
 )
 
 
