@@ -52,6 +52,7 @@ class SummaryView:
     vpn: VpnMonitor
     now: float
     show_system_procs: bool
+    alert_mode: int = 6  # 4=off, 5=active, 6=threshold
     status_message: str = ""
     status_until: float = 0.0
 
@@ -132,10 +133,18 @@ def build_header_line2(summary: SummaryView) -> str:
     active_label = t(lang, "active_procs")
     uptime_label = t(lang, "uptime")
     sys_label = t(lang, "sys_hidden") if not summary.show_system_procs else t(lang, "sys_shown")
+    alert_label = t(lang, "alert_label")
+    alert_mode_names = {
+        4: t(lang, "alert_off"),
+        5: t(lang, "alert_active"),
+        6: t(lang, "alert_threshold"),
+    }
+    alert_value = alert_mode_names.get(summary.alert_mode, str(summary.alert_mode))
     return (
         f"{active_label}: {summary.active_count}"
         f"  |  {uptime_label}: {int(summary.uptime)}s"
         f"  |  {sys_label}"
+        f"  |  {alert_label}: {alert_value}"
     )
 
 

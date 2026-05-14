@@ -223,6 +223,7 @@ def run_dashboard(stdscr: curses.window, config: AppConfig, config_path: Path) -
                     vpn=vpn_monitor,
                     now=loop_now,
                     show_system_procs=state.show_system_procs,
+                    alert_mode=state.alert_mode,
                     status_message=state.status_message,
                     status_until=state.status_until,
                 )

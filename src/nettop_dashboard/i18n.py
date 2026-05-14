@@ -26,6 +26,10 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "sys_hidden": "sys:hidden",
         "sys_shown": "sys:shown",
         "exported": "Exported",
+        "alert_label": "Alert",
+        "alert_off": "off",
+        "alert_active": "active",
+        "alert_threshold": "threshold",
     },
     "ru": {
         "title": "Сетевой Диспетчер Задач",
@@ -52,6 +56,10 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "sys_hidden": "сис:скрыты",
         "sys_shown": "сис:видны",
         "exported": "Экспорт",
+        "alert_label": "Алерт",
+        "alert_off": "выкл",
+        "alert_active": "активные",
+        "alert_threshold": "порог",
     },
 }
 

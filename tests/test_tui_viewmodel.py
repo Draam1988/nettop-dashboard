@@ -60,6 +60,18 @@ def test_header_line2_contains_uptime():
     assert "5s" in text
 
 
+def test_header_line2_shows_alert_mode_ru():
+    assert "выкл" in build_header_line2(_make_summary(language="ru", alert_mode=4))
+    assert "активные" in build_header_line2(_make_summary(language="ru", alert_mode=5))
+    assert "порог" in build_header_line2(_make_summary(language="ru", alert_mode=6))
+
+
+def test_header_line2_shows_alert_mode_en():
+    assert "off" in build_header_line2(_make_summary(language="en", alert_mode=4))
+    assert "active" in build_header_line2(_make_summary(language="en", alert_mode=5))
+    assert "threshold" in build_header_line2(_make_summary(language="en", alert_mode=6))
+
+
 def test_table_header_has_cell_separators():
     text = build_table_header("ru")
     assert "|" in text
