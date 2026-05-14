@@ -125,7 +125,7 @@ def test_is_alert_speed():
         session_tx=0,
         session_total=0,
     )
-    assert _is_alert(row, alert_speed_mbps=1.0, alert_session_mb=100.0)
+    assert _is_alert(row, alert_mode=6, alert_speed_mbps=1.0, alert_session_mb=100.0)
 
 
 def test_is_alert_session():
@@ -139,7 +139,7 @@ def test_is_alert_session():
         session_tx=0,
         session_total=200 * 1024 * 1024,
     )
-    assert _is_alert(row, alert_speed_mbps=1.0, alert_session_mb=100.0)
+    assert _is_alert(row, alert_mode=6, alert_speed_mbps=1.0, alert_session_mb=100.0)
 
 
 def test_is_not_alert():
@@ -153,4 +153,44 @@ def test_is_not_alert():
         session_tx=0,
         session_total=1024,
     )
-    assert not _is_alert(row, alert_speed_mbps=1.0, alert_session_mb=100.0)
+    assert not _is_alert(row, alert_mode=6, alert_speed_mbps=1.0, alert_session_mb=100.0)
+
+
+def _make_row(now_bps: float = 0, session_total: float = 0) -> ProcessRow:
+    return ProcessRow(
+        process="X", pid=1,
+        down_bps=now_bps, up_bps=0, now_bps=now_bps,
+        session_rx=0, session_tx=0, session_total=session_total,
+    )
+
+
+def test_alert_mode4_always_off():
+    """Mode 4: alerts disabled — never highlight, even above threshold."""
+    row = _make_row(now_bps=10 * 1024 * 1024, session_total=500 * 1024 * 1024)
+    assert not _is_alert(row, alert_mode=4, alert_speed_mbps=1.0, alert_session_mb=100.0)
+
+
+def test_alert_mode5_active_traffic():
+    """Mode 5: highlight any process with current traffic."""
+    active = _make_row(now_bps=1)
+    idle = _make_row(now_bps=0)
+    assert _is_alert(active, alert_mode=5, alert_speed_mbps=1.0, alert_session_mb=100.0)
+    assert not _is_alert(idle, alert_mode=5, alert_speed_mbps=1.0, alert_session_mb=100.0)
+
+
+def test_alert_mode5_ignores_thresholds():
+    """Mode 5 should highlight even when below speed/session thresholds."""
+    row = _make_row(now_bps=1, session_total=0)  # tiny traffic, well below any threshold
+    assert _is_alert(row, alert_mode=5, alert_speed_mbps=1.0, alert_session_mb=100.0)
+
+
+def test_alert_mode6_threshold_speed():
+    """Mode 6: highlight when speed meets threshold."""
+    assert _is_alert(_make_row(now_bps=1_100_000), alert_mode=6, alert_speed_mbps=1.0, alert_session_mb=100.0)
+    assert not _is_alert(_make_row(now_bps=900_000), alert_mode=6, alert_speed_mbps=1.0, alert_session_mb=100.0)
+
+
+def test_alert_mode6_threshold_session():
+    """Mode 6: highlight when session total meets threshold."""
+    assert _is_alert(_make_row(session_total=101 * 1024 * 1024), alert_mode=6, alert_speed_mbps=1.0, alert_session_mb=100.0)
+    assert not _is_alert(_make_row(session_total=50 * 1024 * 1024), alert_mode=6, alert_speed_mbps=1.0, alert_session_mb=100.0)

@@ -35,6 +35,7 @@ class AppState:
     export_requested: bool = False
     status_message: str = ""
     status_until: float = 0.0
+    alert_mode: int = 6  # 4=off, 5=active traffic, 6=threshold
 
     def toggle_language(self) -> None:
         self.language = "en" if self.language == "ru" else "ru"
@@ -44,6 +45,10 @@ class AppState:
         next_theme = mapping.get(key)
         if next_theme:
             self.theme = next_theme
+
+    def set_alert_mode_from_key(self, key: str) -> None:
+        if key in {"4", "5", "6"}:
+            self.alert_mode = int(key)
 
     def toggle_pause(self) -> None:
         self.paused = not self.paused
@@ -94,6 +99,8 @@ def _handle_key(
     if char in {"1", "2", "3"}:
         state.set_theme_from_key(char)
         _persist_ui_preferences(config, state, config_path)
+    elif char in {"4", "5", "6"}:
+        state.set_alert_mode_from_key(char)
     elif char.lower() == "l":
         state.toggle_language()
         _persist_ui_preferences(config, state, config_path)
@@ -225,6 +232,7 @@ def run_dashboard(stdscr: curses.window, config: AppConfig, config_path: Path) -
                     visible_rows,
                     rows_limit=config.rows_limit,
                     dns_fn=dns_resolver.get,
+                    alert_mode=state.alert_mode,
                     alert_speed_mbps=config.alert_speed_mbps,
                     alert_session_mb=config.alert_session_mb,
                 )

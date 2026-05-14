@@ -186,7 +186,23 @@ def build_footer_text(summary: SummaryView) -> str:
     return f"{help_str}{pause_mark}{status_part}"
 
 
-def _is_alert(row: ProcessRow, alert_speed_mbps: float, alert_session_mb: float) -> bool:
+def _is_alert(
+    row: ProcessRow,
+    alert_mode: int,
+    alert_speed_mbps: float,
+    alert_session_mb: float,
+) -> bool:
+    """Return True if the row should be highlighted.
+
+    alert_mode 4 — always False (alerts off)
+    alert_mode 5 — True when the process has any traffic right now
+    alert_mode 6 — True when speed ≥ threshold OR session ≥ threshold
+    """
+    if alert_mode == 4:
+        return False
+    if alert_mode == 5:
+        return row.now_bps > 0
+    # mode 6 (default)
     speed_threshold = alert_speed_mbps * 1024 * 1024
     session_threshold = alert_session_mb * 1024 * 1024
     return row.now_bps >= speed_threshold or row.session_total >= session_threshold
@@ -227,6 +243,7 @@ def render_screen(
     rows: list[ProcessRow],
     rows_limit: int,
     dns_fn: Callable[[int], str],
+    alert_mode: int = 6,
     alert_speed_mbps: float = 1.0,
     alert_session_mb: float = 100.0,
 ) -> None:
@@ -266,7 +283,7 @@ def render_screen(
             break
         dns = dns_fn(row.pid)
         row_text = build_row_text(idx, row, dns=dns, terminal_width=width)
-        row_color = alert_color if _is_alert(row, alert_speed_mbps, alert_session_mb) else normal_color
+        row_color = alert_color if _is_alert(row, alert_mode, alert_speed_mbps, alert_session_mb) else normal_color
         _safe_addnstr(stdscr, y, 0, row_text, max_width, row_color)
         last_row_y = y
 
