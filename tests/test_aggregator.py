@@ -54,3 +54,35 @@ def test_above_1kb_process_stays_in_list_after_silence():
     assert rows[0].session_total >= 1024
 
 
+
+
+def test_vpn_reconnect_inherits_session_counters():
+    """When a VPN process restarts with a new PID, session counters should be
+    inherited from the silent predecessor instead of starting from zero."""
+    ag = Aggregator(ttl_seconds=60)
+
+    # VPN connects with pid=100, accumulates traffic
+    ag.apply([Sample("Tunnel", 100, 0, 0)], now=1.0)
+    ag.apply([Sample("Tunnel", 100, 5000, 2000)], now=2.0)
+    rows = ag.rows()
+    assert len(rows) == 1
+    assert rows[0].pid == 100
+    assert rows[0].session_rx == 5000
+    assert rows[0].session_tx == 2000
+
+    # Internet drops — Tunnel disappears from nettop output (rates go to 0 after stale timeout)
+    ag.apply([], now=5.0)  # 3s after last_seen=2.0, past rate_stale_seconds=2.5
+    assert ag.rows()[0].down_bps == 0.0
+
+    # VPN reconnects with a new PID=200
+    ag.apply([Sample("Tunnel", 200, 0, 0)], now=10.0)
+    ag.apply([Sample("Tunnel", 200, 1000, 500)], now=11.0)
+
+    rows = ag.rows()
+    # Must be exactly one row (old pid=100 entry absorbed)
+    assert len(rows) == 1
+    row = rows[0]
+    assert row.pid == 200
+    # Inherited 5000+2000 from old session plus new 1000+500
+    assert row.session_rx == 6000
+    assert row.session_tx == 2500

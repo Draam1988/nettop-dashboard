@@ -58,6 +58,22 @@ class Aggregator:
 
             state = self._states.get(key)
             if state is None:
+                # Inherit session counters from silent predecessors with the same
+                # process name (e.g. VPN reconnected with a new PID).
+                inherited_rx = 0.0
+                inherited_tx = 0.0
+                old_keys = [
+                    k for k, s in self._states.items()
+                    if s.process == sample.process
+                    and k != key
+                    and s.down_bps == 0.0
+                    and s.up_bps == 0.0
+                ]
+                for old_key in old_keys:
+                    old = self._states.pop(old_key)
+                    inherited_rx += old.session_rx
+                    inherited_tx += old.session_tx
+
                 state = _ProcessState(
                     process=sample.process,
                     pid=sample.pid,
@@ -65,6 +81,8 @@ class Aggregator:
                     last_tx=sample.tx_bytes,
                     last_seen=now,
                     last_ts=now,
+                    session_rx=inherited_rx,
+                    session_tx=inherited_tx,
                 )
                 self._states[key] = state
                 continue
