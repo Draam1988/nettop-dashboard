@@ -4,6 +4,8 @@
 
 ![Theme: retro-green](https://img.shields.io/badge/theme-retro--green-brightgreen) ![Python 3.11+](https://img.shields.io/badge/python-3.11+-blue) ![macOS](https://img.shields.io/badge/platform-macOS-lightgrey)
 
+![screenshot](docs/screenshot.png)
+
 ## Что показывает
 
 **Заголовок (3 строки):**
@@ -57,6 +59,7 @@ bash scripts/run.sh --config ~/my-config.json
 | Клавиша | Действие |
 |---------|----------|
 | `1` / `2` / `3` | Сменить тему (`retro-green`, `amber`, `mono`) |
+| `4` / `5` / `6` | Режим алертов: выкл / активные / по порогу |
 | `l` | Переключить язык (`RU` / `EN`) |
 | `h` | Показать / скрыть системные процессы |
 | `e` | Экспорт отчёта на рабочий стол |
