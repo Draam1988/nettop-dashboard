@@ -9,8 +9,11 @@ __pycache__/
 dist/
 build/
 
-# Internal AI tooling
+# Internal AI tooling — not part of the application
 .codex/
+.claude/
 hooks/
 docs/plans/
 memory
+CLAUDE.md
+AGENTS.md
